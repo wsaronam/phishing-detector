@@ -24,7 +24,7 @@ function UrlForm({ onSubmit, isLoading }) {
 
     return (
         <form className='url-form' onSubmit={handleSubmit}>
-            <label className='url-form_label'>
+            <label className='url-form_label' htmlFor='url-input'>
                 Enter a URL to check
             </label>
             <div className='url-form_row'>
@@ -32,8 +32,9 @@ function UrlForm({ onSubmit, isLoading }) {
                     id='url-input'
                     className='url-form_input'
                     type='text'
-                    placeholder='http://example.com/login'
+                    placeholder='example.com/login'
                     value={url}
+                    maxLength={2048}
                     onChange={(e) => setUrl(e.target.value)}
                     disabled={isLoading}
                 />

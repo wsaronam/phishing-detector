@@ -12,6 +12,26 @@ const apiClient = axios.create({
 })
 
 
+/**
+ * Turns any failed request into a sentence we can show the user.
+ * (An Error object can't be rendered by React, so never put one in the UI.)
+ */
+export function getErrorMessage(err) {
+    const detail = err?.response?.data?.detail;
+    // FastAPI validation errors: [{ msg: 'Value error, ...' }]
+    if (Array.isArray(detail) && typeof detail[0]?.msg === 'string') {
+        return detail[0].msg.replace(/^Value error, /, '');
+    }
+    if (typeof detail === 'string') {
+        return detail;
+    }
+    if (err?.code === 'ECONNABORTED') {
+        return 'The server took too long to respond. Please try again.';
+    }
+    return 'Something went wrong while analyzing this URL. Please try again.';
+}
+
+
 export async function analyzeUrl(url) {
     const response = await apiClient.post('/api/analyze', { url });
     return response.data;

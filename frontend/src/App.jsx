@@ -3,7 +3,7 @@ import UrlForm from './components/UrlForm.jsx';
 import RiskScore from './components/RiskScore.jsx';
 import SignalList from './components/SignalList.jsx';
 import HistoryList from './components/HistoryList.jsx';
-import { analyzeUrl, getScanHistory, deleteScan } from './services/api.js';
+import { analyzeUrl, getScanHistory, deleteScan, getErrorMessage } from './services/api.js';
 import './App.css'
 
 
@@ -17,11 +17,6 @@ function App() {
   const [isHistoryLoading, setIsHistoryLoading] = useState(true);
 
 
-  useEffect(() => {
-    loadHistory();
-  }, [])
-  
-
   const handleAnalyze = async (url) => {
     setIsLoading(true);
     setApiError('');
@@ -33,7 +28,7 @@ function App() {
       loadHistory();
     }
     catch (err) {
-      setApiError(err)
+      setApiError(getErrorMessage(err));
     }
     finally {
       setIsLoading(false);
@@ -54,6 +49,12 @@ function App() {
       setIsHistoryLoading(false);
     }
   }
+
+
+  // Load this visitor's history once, when the page opens.
+  useEffect(() => {
+    loadHistory();
+  }, []);
 
 
   const handleSelectHistoryItem = (item) => {
