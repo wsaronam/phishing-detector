@@ -9,9 +9,11 @@ class ScanRecord(Base):
     '''
     Database table storing URL scan history
     '''
-    __tablename__ = 'scan_records'
+    __tablename__ = 'scans'
 
     id = Column(Integer, primary_key=True, index=True)
+    # SHA-256 of the visitor's client ID: who this scan belongs to
+    owner_hash = Column(String(64), nullable=False, index=True)
     url = Column(String, nullable=False, index=True)
     risk_score = Column(Integer, nullable=False)
     verdict = Column(String, nullable=False)

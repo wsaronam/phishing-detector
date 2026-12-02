@@ -35,10 +35,10 @@ def _calculate_verdict(score: int) -> str:
     return 'low_risk'
 
 
-async def scan_url(url: str, db: Session) -> AnalyzeResponse:
+async def scan_url(url: str, db: Session, owner_hash: str) -> AnalyzeResponse:
     '''
     Runs all signals against the URL to get the results
-    Saves and returns results too
+    Saves the results for this visitor and returns them
     '''
     results: list[SignalResult] = [await signal.analyze(url) for signal in SIGNALS]
 
@@ -63,23 +63,28 @@ async def scan_url(url: str, db: Session) -> AnalyzeResponse:
     )
 
 
-def get_scan_history(db: Session, limit: int = 20) -> list[ScanRecord]:
+def get_scan_history(db: Session, owner_hash: str, limit: int = 20) -> list[ScanRecord]:
     '''
     Returns the most recent scans sorted by the newest first
     '''
     return (
         db.query(ScanRecord)
+        .filter(ScanRecord.owner_hash == owner_hash)
         .order_by(ScanRecord.scanned_at.desc())
         .limit(limit)
         .all()
     )
 
 
-def delete_scan(db: Session, scan_id: int) -> bool:
+def delete_scan(db: Session, scan_id: int, owner_hash: str) -> bool:
     '''
-    Deeletes a scan record using ID.
+    Deletes one of this visitor's scans. Someone else's scan counts as "not found".
     '''
-    record = db.query(ScanRecord).filter(ScanRecord.id == scan_id).first()
+    record = (
+        db.query(ScanRecord)
+        .filter(ScanRecord.id == scan_id, ScanRecord.owner_hash == owner_hash)
+        .first()
+    )
     if record is None:
         return False
     else:

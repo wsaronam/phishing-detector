@@ -19,6 +19,8 @@ class FakeDb:
         self.committed = True
 
 
+OWNER = 'a' * 64  # any 64-character hash works for these tests
+
 @pytest.fixture
 def no_whois(monkeypatch):
     async def fake_domain_age(self, url):
