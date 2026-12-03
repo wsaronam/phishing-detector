@@ -91,6 +91,7 @@ function App() {
 
       <div className='history-section'>
         <h2>Recent Scans</h2>
+        <p className='history-note'>Saved for this browser only. Nobody else can see them.</p>
         <HistoryList 
           history={history}
           isLoading={isHistoryLoading}

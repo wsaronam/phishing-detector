@@ -37,3 +37,9 @@
   font-weight: 600;
   align-self: flex-start;
 }
+
+.history-note {
+  margin-top: -0.5rem;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}

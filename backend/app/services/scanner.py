@@ -47,6 +47,7 @@ async def scan_url(url: str, db: Session, owner_hash: str) -> AnalyzeResponse:
     verdict = _calculate_verdict(normalized_score)
 
     record = ScanRecord(
+        owner_hash=owner_hash,
         url=url,
         risk_score=normalized_score,
         verdict=verdict,

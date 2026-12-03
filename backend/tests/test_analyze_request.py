@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 from app.models.schemas import AnalyzeRequest, MAX_URL_LENGTH
 from app.services.scanner import scan_url
-from tests.test_scanner import FakeDb, no_whois  # noqa: F401 (fixture)
+from tests.test_scanner import FakeDb, no_whois, OWNER  # noqa: F401 (fixture)
 
 
 
@@ -38,7 +38,7 @@ async def test_url_typed_without_scheme_is_still_detected(no_whois):
     Regression test: without http://, every signal used to see no domain and score 0.
     '''
     request = AnalyzeRequest(url='paypa1-secure.tk/login')
-    result = await scan_url(request.url, FakeDb())
+    result = await scan_url(request.url, FakeDb(), OWNER)
     flagged = {s.name for s in result.signals if s.flagged}
     assert {'suspicious_tld', 'typosquatting'} <= flagged
     assert result.risk_score > 0

@@ -39,7 +39,7 @@ def test_verdict_thresholds(score, verdict):
 
 async def test_safe_url_scores_low(no_whois):
     db = FakeDb()
-    result = await scan_url('https://www.google.com', db)
+    result = await scan_url('https://www.google.com', db, OWNER)
     assert result.verdict == 'low_risk'
     assert result.risk_score == 0
     assert len(result.signals) == len(scanner.SIGNALS)
@@ -47,7 +47,7 @@ async def test_safe_url_scores_low(no_whois):
 
 async def test_obvious_phishing_url_scores_higher(no_whois):
     db = FakeDb()
-    result = await scan_url('http://paypa1-secure.tk/login', db)
+    result = await scan_url('http://paypa1-secure.tk/login', db, OWNER)
     assert result.risk_score > 0
     flagged = {s.name for s in result.signals if s.flagged}
     assert {'suspicious_tld', 'typosquatting'} <= flagged
@@ -55,7 +55,8 @@ async def test_obvious_phishing_url_scores_higher(no_whois):
 
 async def test_scan_is_saved_to_database(no_whois):
     db = FakeDb()
-    await scan_url('https://bit.ly/abc', db)
+    await scan_url('https://bit.ly/abc', db, OWNER)
     assert db.committed is True
     assert len(db.added) == 1
     assert db.added[0].url == 'https://bit.ly/abc'
+    assert db.added[0].owner_hash == OWNER
