@@ -1,14 +1,7 @@
 import hashlib
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
-from app.database import Base, get_db
-from app.main import app
 from app.models import db_models
-from tests.test_scanner import no_whois  # noqa: F401 (fixture)
 
 
 
@@ -17,39 +10,6 @@ from tests.test_scanner import no_whois  # noqa: F401 (fixture)
 ALICE = {'X-Client-Id': 'alice-' + 'a' * 40}
 BOB = {'X-Client-Id': 'bob-' + 'b' * 40}
 
-
-
-@pytest.fixture
-def session_factory():
-    '''
-    A fresh in-memory database for every test, so tests never touch scans.db
-    or affect each other. Closed again after the test.
-    '''
-    engine = create_engine(
-        'sqlite://',
-        connect_args={'check_same_thread': False},
-        poolclass=StaticPool,  # one shared connection, so the in-memory DB persists
-    )
-    Base.metadata.create_all(bind=engine)
-    yield sessionmaker(bind=engine)
-    engine.dispose()
-
-
-@pytest.fixture
-def client(no_whois, session_factory):
-    '''
-    The real API, using the test database instead of scans.db.
-    '''
-    def override_get_db():
-        db = session_factory()
-        try:
-            yield db
-        finally:
-            db.close()
-
-    app.dependency_overrides[get_db] = override_get_db
-    yield TestClient(app)
-    app.dependency_overrides.clear()
 
 
 def scan(client, headers, url='http://paypa1-secure.tk/login'):

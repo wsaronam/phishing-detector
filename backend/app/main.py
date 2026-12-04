@@ -3,6 +3,7 @@ from app.api.routes import router
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import init_db
 from contextlib import asynccontextmanager
+from app import settings
 
 
 
@@ -23,13 +24,13 @@ app = FastAPI(
     version='1.0'
 )
 
+# Which websites may call this API from a browser, and with what.
+# Only exactly what our frontend uses is allowed.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173",
-                   'https://phishing-detector-80290sc21-wsaronam1.vercel.app'
-                    ],
-    allow_methods=['*'],
-    allow_headers=['*']
+    allow_origins=settings.ALLOWED_ORIGINS,
+    allow_methods=['GET', 'POST', 'DELETE'],
+    allow_headers=['Content-Type', 'X-Client-Id'],
 )
 
 app.include_router(router, prefix='/api')
