@@ -16,7 +16,7 @@ SUSPICIOUS_TLDS = {
 
 class SuspiciousTldSignal(Signal):
     name = 'suspicious_tld'
-    weight = 15
+    weight = 25
 
 
     async def analyze(self, url: str) -> SignalResult:

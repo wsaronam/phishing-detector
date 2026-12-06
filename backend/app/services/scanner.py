@@ -22,15 +22,18 @@ SIGNALS: list[Signal] = [
 ]
 
 
-# Use to normalize the score to account for all signals and all new signals
-MAX_POSSIBLE_SCORE = sum(signal.weight for signal in SIGNALS)
+# Each signal's weight is how many risk points that finding adds on its own.
+# Points add up and are capped at 100, so one strong finding is never drowned
+# out by signals that didn't fire (a URL can't be an IP address *and* a brand
+# look-alike, so dividing by the total of all weights could never reach 100).
+MAX_SCORE = 100
 
 
 
 def _calculate_verdict(score: int) -> str:
-    if score >= 70:
+    if score >= 60:
         return 'high_risk'
-    if score >= 35:
+    if score >= 30:
         return 'medium_risk'
     return 'low_risk'
 
@@ -42,14 +45,13 @@ async def scan_url(url: str, db: Session, owner_hash: str) -> AnalyzeResponse:
     '''
     results: list[SignalResult] = [await signal.analyze(url) for signal in SIGNALS]
 
-    raw_score = sum(result.weight for result in results if result.flagged)
-    normalized_score = round((raw_score / MAX_POSSIBLE_SCORE) * 100) if MAX_POSSIBLE_SCORE else 0
-    verdict = _calculate_verdict(normalized_score)
+    risk_score = min(MAX_SCORE, sum(result.weight for result in results if result.flagged))
+    verdict = _calculate_verdict(risk_score)
 
     record = ScanRecord(
         owner_hash=owner_hash,
         url=url,
-        risk_score=normalized_score,
+        risk_score=risk_score,
         verdict=verdict,
         signals=[result.model_dump() for result in results]
     )
@@ -58,7 +60,7 @@ async def scan_url(url: str, db: Session, owner_hash: str) -> AnalyzeResponse:
 
     return AnalyzeResponse(
         url=url,
-        risk_score=normalized_score,
+        risk_score=risk_score,
         verdict=verdict,
         signals=results
     )

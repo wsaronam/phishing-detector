@@ -8,7 +8,7 @@ from app.models.schemas import SignalResult
 
 class IpUrlSignal(Signal):
     name = 'ip_based_url'
-    weight = 20
+    weight = 40
 
 
     @staticmethod

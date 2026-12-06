@@ -16,7 +16,7 @@ KNOWN_SHORTENERS = {
 
 class UrlShortenerSignal(Signal):
     name = 'url_shortener'
-    weight = 10
+    weight = 15
 
     
     async def analyze(self, url: str) -> SignalResult:

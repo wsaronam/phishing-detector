@@ -19,7 +19,7 @@ WHOIS_TIMEOUT_SECONDS = 5
 
 class DomainAgeSignal(Signal):
     name='domain_age'
-    weight = 20
+    weight = 30
 
 
     async def _lookup_creation_date(self, hostname: str) -> datetime | None:

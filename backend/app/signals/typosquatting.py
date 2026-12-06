@@ -1,6 +1,7 @@
 from app.signals.base import Signal
 from app.models.schemas import SignalResult
-from urllib.parse import urlparse
+from app.signals.domain import DomainParts, split_domain
+from app.signals.tld import SUSPICIOUS_TLDS
 from rapidfuzz.distance import Levenshtein
 
 
@@ -15,98 +16,95 @@ COMMONLY_IMPERSONATED_BRANDS = {
     "chase", "dropbox", "adobe", "ebay"
 }
 
+# Big brands usually own their name on these endings and on country endings
+# (paypal.co.uk, amazon.de). Anything else with the exact brand name is suspicious.
+MAINSTREAM_SUFFIXES = {'com', 'net', 'org'}
 
-# Use this to choose how close a domain must be in order to be considered 
-# suspicious
-MAX_SUSPICIOUS_DISTANCE = 2
+# Pieces shorter than this are too common to compare ("my", "go", "at"...)
+MIN_CHUNK_LENGTH = 3
+
+
+
+def max_suspicious_distance(brand: str) -> int:
+    '''
+    How many typed letters may differ for a name to count as a look-alike.
+    Short brands need a stricter limit: "okay" is only 2 edits from "ebay".
+    '''
+    return 1 if len(brand) <= 5 else 2
+
+
+def _chunks(text: str) -> list[str]:
+    '''
+    "login.paypal" -> ["login", "paypal"]; "secure-amaz0n" -> ["secure-amaz0n", "secure", "amaz0n"]
+    '''
+    pieces = [text] + text.replace('.', '-').split('-')
+    return [piece for piece in dict.fromkeys(pieces) if len(piece) >= MIN_CHUNK_LENGTH]
+
+
+def _looks_like_official_ending(parts: DomainParts) -> bool:
+    '''
+    True for paypal.com, paypal.de, paypal.co.uk; False for paypal.tk, paypal.top.
+    '''
+    last_label = parts.suffix.rsplit('.', 1)[-1]
+    if last_label in SUSPICIOUS_TLDS:
+        return False
+    is_country_ending = len(last_label) == 2  # country endings are two letters
+    return parts.suffix in MAINSTREAM_SUFFIXES or is_country_ending
 
 
 
 class TyposquattingSignal(Signal):
     name = 'typosquatting'
-    weight = 25
+    weight = 50
+
+
+    def _result(self, flagged: bool, detail: str) -> SignalResult:
+        return SignalResult(name=self.name, flagged=flagged, detail=detail, weight=self.weight)
 
 
     @staticmethod
-    def _extract_root_domain(hostname: str) -> str:
+    def _closest_brand(word: str) -> tuple[str, int]:
         '''
-        Gets the "core" domain name, for example, 'www.paypal.com' -> 'paypal'
+        The known brand with the smallest edit distance to `word`.
         '''
-        if not hostname:
-            return ''
-        parts = hostname.split('.')
-        if len(parts) < 2:
-            return hostname.lower()
-        return parts[-2].lower()
-
-
-    @staticmethod
-    def _split_into_chunks(domain_root: str) -> list[str]:
-        '''
-        Splits domain root into chunks to check them individually later
-        '''
-        chunks = [domain_root]
-        if '-' in domain_root:
-            chunks.extend(chunk for chunk in domain_root.split('-') if chunk)
-        return chunks
-
-
-    def _closest_brand_match(self, domain_root: str) -> tuple[str | None, int]:
-        '''
-        Finds known brand with smallest distance to the domain_root
-        '''
-        if not COMMONLY_IMPERSONATED_BRANDS:
-            return None, 999
-
-        closest = min(
-            COMMONLY_IMPERSONATED_BRANDS,
-            key=lambda brand: Levenshtein.distance(domain_root, brand)
-        )
-
-        return closest, Levenshtein.distance(domain_root, closest)
+        brand = min(COMMONLY_IMPERSONATED_BRANDS, key=lambda b: Levenshtein.distance(word, b))
+        return brand, Levenshtein.distance(word, brand)
 
 
     async def analyze(self, url: str) -> SignalResult:
-        hostname = urlparse(url).hostname or ''
-        domain_root = self._extract_root_domain(hostname)
+        parts = split_domain(url)
+        if parts is None:
+            return self._result(False, 'Could not determine a domain name to compare with brands')
 
-        if not domain_root:
-            return SignalResult(
-                name=self.name,
-                flagged=False,
-                detail='Could not determine a domain to check',
-                weight=self.weight
-            )
-        
-        if domain_root in COMMONLY_IMPERSONATED_BRANDS:
-            return SignalResult(
-                name=self.name,
-                flagged=False,
-                detail=f'Domain matches known brand \'{domain_root}\'',
-                weight=self.weight
+        # 1. The exact brand name as the domain: fine on normal endings, suspicious elsewhere
+        if parts.name in COMMONLY_IMPERSONATED_BRANDS:
+            if _looks_like_official_ending(parts):
+                return self._result(False, f'Domain \'{parts.registered_domain}\' uses the brand name on a normal domain ending')
+            return self._result(
+                True,
+                f'Brand name \'{parts.name}\' on an unusual domain ending (.{parts.suffix}); '
+                f'the real {parts.name} does not use it',
             )
 
-        chunks = self._split_into_chunks(domain_root)
-        best_match = None
-        best_distance = None
+        # 2. A brand hidden in the subdomain: "paypal.com.account-check.xyz"
+        for piece in _chunks(parts.subdomain):
+            if piece in COMMONLY_IMPERSONATED_BRANDS:
+                return self._result(
+                    True,
+                    f'Brand \'{piece}\' appears in the subdomain, but the real domain is '
+                    f'\'{parts.registered_domain}\'',
+                )
 
-        for chunk in chunks:
-            closest_brand, distance = self._closest_brand_match(chunk)
-            if closest_brand and (best_distance is None or distance < best_distance):
-                best_match, best_distance = closest_brand, distance
+        # 3. A look-alike of a brand: "paypa1", "secure-amaz0n", "gooogle"
+        for piece in _chunks(parts.name):
+            brand, distance = self._closest_brand(piece)
+            if distance == 0:
+                return self._result(True, f'Domain \'{parts.name}\' contains the brand name \'{brand}\'')
+            if distance <= max_suspicious_distance(brand):
+                return self._result(
+                    True,
+                    f'Domain \'{parts.name}\' closely resembles known brand \'{brand}\' '
+                    f'(edit distance: {distance})',
+                )
 
-        if best_match is not None and 0 <= best_distance <= MAX_SUSPICIOUS_DISTANCE:
-            return SignalResult(
-                name=self.name,
-                flagged=True,
-                detail=f'Domain \'{domain_root}\' closesly resembles known brand \'{best_match}\''
-                       f'(edit distance: {best_distance})',
-                weight=self.weight
-            )
-
-        return SignalResult(
-            name=self.name,
-            flagged=False,
-            detail='Domain does not closely resemble any known brand listed here',
-            weight=self.weight
-        )
+        return self._result(False, 'Domain does not closely resemble any known brand listed here')
