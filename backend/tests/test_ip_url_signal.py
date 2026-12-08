@@ -8,7 +8,7 @@ async def test_ipv4_url():
     signal = IpUrlSignal()
     result = await signal.analyze("http://192.168.1.1/login")
     assert result.flagged is True
-    assert result.weight == 20
+    assert result.weight == IpUrlSignal.weight
 
 
 async def test_ipv6_url():

@@ -6,7 +6,7 @@ from app.signals.url_shortener import UrlShortenerSignal
 async def test_flags_known_shortener():
     result = await UrlShortenerSignal().analyze('https://bit.ly/3abcXYZ')
     assert result.flagged is True
-    assert result.weight == 10
+    assert result.weight == UrlShortenerSignal.weight
 
 
 async def test_shortener_check_is_case_insensitive():

@@ -1,6 +1,6 @@
 from app.signals.base import Signal
 from app.models.schemas import SignalResult
-from urllib.parse import urlparse
+from app.signals.domain import split_domain
 
 
 
@@ -20,8 +20,8 @@ class SuspiciousTldSignal(Signal):
 
 
     async def analyze(self, url: str) -> SignalResult:
-        hostname = urlparse(url).hostname or ''
-        tld = hostname.rsplit('.', 1)[-1].lower() if '.' in hostname else ''
+        parts = split_domain(url)
+        tld = parts.suffix.rsplit('.', 1)[-1] if parts else ''
 
         if tld in SUSPICIOUS_TLDS:
             return SignalResult(

@@ -7,7 +7,7 @@ async def test_flags_suspicious_tld():
     signal = SuspiciousTldSignal()
     result = await signal.analyze("http://paypa1-secure.tk/login")
     assert result.flagged is True
-    assert result.weight == 15
+    assert result.weight == SuspiciousTldSignal.weight
 
 
 async def test_does_not_flag_normal_tld():

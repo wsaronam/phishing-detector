@@ -1,6 +1,6 @@
 from app.signals.base import Signal
 from app.models.schemas import SignalResult
-from urllib.parse import urlparse
+from app.signals.domain import split_domain
 from datetime import datetime, timezone
 import asyncio
 import whois
@@ -58,13 +58,14 @@ class DomainAgeSignal(Signal):
 
 
     async def analyze(self, url: str) -> SignalResult:
-        hostname = urlparse(url).hostname or ''
-
-        if not hostname:
+        parts = split_domain(url)
+        if parts is None:
             return self._unknown_result('Could not determine the domain to check')
 
+        # WHOIS knows registered domains ("secure-verify.top"), not subdomains
+        # ("login.paypal.secure-verify.top"), so always ask about the registered one.
         try:
-            creation_date = await self._lookup_creation_date(hostname)
+            creation_date = await self._lookup_creation_date(parts.registered_domain)
         except asyncio.TimeoutError:
             return self._unknown_result('WHOIS lookup timed out')
         except Exception:
