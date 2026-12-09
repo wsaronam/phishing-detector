@@ -14,6 +14,8 @@ from tests.test_scanner import FakeDb, no_whois, OWNER  # noqa: F401 (fixture)
     # Complete URLs are kept as they are
     ('https://www.google.com', 'https://www.google.com'),
     ('HTTP://Example.com/Path', 'HTTP://Example.com/Path'),
+     # A colon followed by a number is a port, not a scheme
+    ('example.com:8080/login', 'http://example.com:8080/login'),
 ])
 def test_normalizes_urls(typed, expected):
     assert AnalyzeRequest(url=typed).url == expected
@@ -27,6 +29,11 @@ def test_normalizes_urls(typed, expected):
     'http://',
     'http://exa mple.com',
     'http://example.com/' + 'a' * MAX_URL_LENGTH,
+    # Real-world forms of other schemes have no "//" after the colon
+    'javascript:alert(1)',
+    'JavaScript:alert(document.cookie)',
+    'data:text/html,<script>alert(1)</script>',
+    'mailto:someone@example.com',
 ])
 def test_rejects_invalid_urls(bad):
     with pytest.raises(ValidationError):

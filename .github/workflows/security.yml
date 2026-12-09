@@ -35,13 +35,23 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          # test job:
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest-cov
+          pip install -r requirements-dev.txt pytest-cov
       - name: Run tests
         run: pytest --cov=app --cov-report=term-missing
+      # pip-audit job:
+      - name: Audit runtime and dev dependencies against known CVEs
+        run: pip-audit -r backend/requirements.txt -r backend/requirements-dev.txt --desc
+      # frontend job, between npm audit and build (and rename the job to "Frontend (npm audit + lint + build)"):
+      - name: Lint (bugs such as wrong React hook usage)
+        run: npm run lint
 
   # 2. Static analysis (SAST) of the backend code
   bandit:

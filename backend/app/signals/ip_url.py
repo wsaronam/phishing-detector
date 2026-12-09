@@ -29,13 +29,13 @@ class IpUrlSignal(Signal):
             return SignalResult(
                 name=self.name,
                 flagged=True,
-                detail=f'URL uses a IP address ({hostname}) instead of a domain name',
+                detail=f'URL uses an IP address ({hostname}) instead of a domain name',
                 weight=self.weight
             )
 
         return SignalResult(
             name=self.name,
             flagged=False,
-            detail="URL uses a domain name, not a IP address",
+            detail="URL uses a domain name, not an IP address",
             weight=self.weight,
         )

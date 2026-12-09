@@ -7,7 +7,7 @@ const SIGNAL_LABELS = {
     suspicious_tld: 'Suspicious Domain Extension',
     ip_based_url: 'IP-Based URL',
     typosquatting: 'Brand Impersonation',
-    url_shortner: 'Link Shortener',
+    url_shortener: 'Link Shortener',
     domain_age: 'Newly Registered Domain'
 };
 

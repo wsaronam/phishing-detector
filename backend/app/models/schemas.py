@@ -2,6 +2,7 @@ from pydantic import BaseModel, Field, ConfigDict, field_validator
 from typing import Literal
 from datetime import datetime
 from urllib.parse import urlparse
+import re
 
 
 
@@ -9,6 +10,11 @@ from urllib.parse import urlparse
 # Browsers and servers commonly cap URLs around this length; anything longer is
 # almost certainly not a real link and would only waste work.
 MAX_URL_LENGTH = 2048
+
+# Matches the start of links like "javascript:alert(1)", "data:..." or "mailto:...":
+# a scheme name and a colon, with no "//" after it. A colon followed by a digit
+# is a port instead ("example.com:8080"), so that is not matched.
+SCHEME_WITHOUT_SLASHES = re.compile(r'^[a-z][a-z0-9+.-]*:(?!\d)', re.IGNORECASE)
 
 
 class SignalResult(BaseModel):
@@ -46,6 +52,8 @@ class AnalyzeRequest(BaseModel):
         if any(char.isspace() for char in value):
             raise ValueError('A URL cannot contain spaces')
         if '://' not in value:
+            if SCHEME_WITHOUT_SLASHES.match(value):
+                raise ValueError('Only http:// and https:// links can be analyzed')
             value = f'http://{value}'
         if len(value) > MAX_URL_LENGTH:
             raise ValueError(f'URLs can be at most {MAX_URL_LENGTH} characters')
